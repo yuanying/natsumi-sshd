@@ -6,8 +6,12 @@ LABEL org.opencontainers.image.source=https://github.com/yuanying/natsumi-sshd
 
 # --no-install-recommends keeps out what sshd and the tools only suggest (xauth, ssh-import-id, ...);
 # what is wanted is listed by name. C.UTF-8 is part of glibc, so no locales package is needed.
+# CVE-2026-136270: explicitly refresh the glibc family; fail closed below the fixed version.
 RUN apt-get update && \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        libc-bin \
+        libc-gconv-modules-extra \
+        libc6 \
         openssh-server \
         openssh-client \
         ca-certificates \
@@ -20,6 +24,12 @@ RUN apt-get update && \
         rsync \
         procps \
         bash && \
+    glibc_version="$(dpkg-query -W -f='${Version}' libc6)" && \
+    dpkg --compare-versions "$glibc_version" ge 2.43-2ubuntu2.8 && \
+    for package in libc-bin libc-gconv-modules-extra libc6; do \
+        test "$(dpkg-query -W -f='${Status}' "$package")" = 'install ok installed' && \
+        test "$(dpkg-query -W -f='${Version}' "$package")" = "$glibc_version" || exit 1; \
+    done && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/* && \
     # The package makes host keys at install time; a public image must not carry them.
