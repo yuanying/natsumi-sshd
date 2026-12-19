@@ -12,6 +12,8 @@ RUN apt-get update && \
         libc-bin \
         libc-gconv-modules-extra \
         libc6 \
+        login.defs \
+        passwd \
         openssh-server \
         openssh-client \
         ca-certificates \
@@ -29,6 +31,10 @@ RUN apt-get update && \
     for package in libc-bin libc-gconv-modules-extra libc6; do \
         test "$(dpkg-query -W -f='${Status}' "$package")" = 'install ok installed' && \
         test "$(dpkg-query -W -f='${Version}' "$package")" = "$glibc_version" || exit 1; \
+    done && \
+    for package in login.defs passwd; do \
+        test "$(dpkg-query -W -f='${Status}' "$package")" = 'install ok installed' && \
+        dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$package")" ge '1:4.17.4-2ubuntu3.2' || exit 1; \
     done && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/* && \
